@@ -1,70 +1,109 @@
-# Getting Started with Create React App
+# Travel Advisor
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Find the best restaurants, hotels and attractions around you. Search a city or move the map, and the list updates with top-rated places from TripAdvisor, with addresses and map pins.
 
-## Available Scripts
+![Travel Advisor homepage](docs/screenshots/homepage.jpg)
 
-In the project directory, you can run:
+## Features
 
-### `npm start`
+- **Homepage** with a city search, "Use my location", category shortcuts and popular Indian destinations.
+- **Map explorer** where the list follows the map: pan or zoom and the places update.
+- **Place details:** rating, reviews, ranking, address, price level and cuisine tags.
+- **Map pins** for the top places in view, with a highlighted card when you click a pin.
+- **Three color profiles** (Cocoa, Sage and Graphite), applied to the whole app, including the map style. Your choice is remembered.
+- **Filters** for place type (restaurants, hotels, attractions) and minimum rating.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+## Tech stack
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+- React 17 (Create React App)
+- Material-UI v4 (`@material-ui/core`, `lab`, `icons`)
+- `google-map-react` with the Google Maps JavaScript API
+- Travel Advisor API via RapidAPI, reached through a Cloudflare Worker proxy
+- GitHub Pages for hosting
 
-### `npm test`
+## Project structure
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```
+src/
+  App.js                 Home / explorer routing, shared state
+  api/index.js           API client (talks to the proxy, caches details)
+  theme.js               The three color profiles and map styles
+  components/
+    home/                Homepage: hero, categories, destinations, steps
+    header/              App bar, city search, color profile switcher
+    citySearch/          City picker shared by header and homepage
+    lists/               Place list with filters and loading states
+    placeDetails/        Place card
+    map/                 Map and price/rating markers
+proxy/                   Cloudflare Worker that keeps the API key off the site
+```
 
-### `npm run build`
+## Getting started
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+Requirements: Node.js 18 or newer, and a RapidAPI key for the Travel Advisor API and a Google Maps JavaScript API key.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```bash
+npm install
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+### 1. Set up the environment
 
-### `npm run eject`
+Copy `.env.example` to `.env.local` and fill it in:
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+```
+REACT_APP_API_BASE=http://localhost:8787
+REACT_APP_GOOGLE_MAPS_API_KEY=your-google-maps-key
+```
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+### 2. Run the proxy
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+The RapidAPI key is never put in the website. It lives in a small Cloudflare Worker, which the app calls instead. For local development, create `proxy/.dev.vars` (git-ignored):
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
+```
+RAPIDAPI_KEY=your-rapidapi-key
+```
 
-## Learn More
+Then, in a separate terminal:
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+```bash
+cd proxy
+npx wrangler dev
+```
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+See [proxy/README.md](proxy/README.md) for deploying the worker.
 
-### Code Splitting
+### 3. Start the app
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+```bash
+npm start
+```
 
-### Analyzing the Bundle Size
+Open http://localhost:3000. The proxy only accepts requests from `http://localhost:3000` and the GitHub Pages site, as set in `proxy/wrangler.toml`.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+## Scripts
 
-### Making a Progressive Web App
+| Command | What it does |
+| --- | --- |
+| `npm start` | Runs the app in development mode on port 3000 |
+| `npm run build` | Builds the production site into `build/` |
+| `npm test` | Runs the test runner |
+| `npm run deploy` | Builds the site and publishes `build/` to the `gh-pages` branch |
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+## Deployment
 
-### Advanced Configuration
+The live site is served by GitHub Pages from the `gh-pages` branch.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+1. Deploy the proxy: `cd proxy`, then `npx wrangler secret put RAPIDAPI_KEY` and `npx wrangler deploy`.
+2. Set `REACT_APP_API_BASE` in `.env.local` to the worker's `*.workers.dev` URL.
+3. Restrict the Google Maps key to `https://shivamkakashi.github.io/*` and `http://localhost:3000/*` in Google Cloud Console.
+4. Run `npm run deploy`.
 
-### Deployment
+## Notes and limits
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+- The Travel Advisor API has a free-plan quota of 500 requests a month. Place details are cached in the browser to save requests, and only the top places in view get details.
+- Attractions have no address or map coordinates in the API, so they appear in the list without map pins.
+- Google's map script needs its key in the browser, so that key is protected by a website restriction rather than secrecy.
 
-### `npm run build` fails to minify
+## Credits
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+Place data from [TripAdvisor](https://www.tripadvisor.com/) via [RapidAPI](https://rapidapi.com/). Maps by [Google](https://developers.google.com/maps).
