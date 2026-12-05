@@ -13,6 +13,8 @@ Find the best restaurants, hotels and attractions around you. Search a city or m
 - **Three color profiles** (Cocoa, Sage and Graphite), applied to the whole app, including the map style. Your choice is remembered.
 - **Filters** for place type (restaurants, hotels, attractions) and minimum rating.
 
+![Map explorer with place cards and pins](docs/screenshots/explore.jpg)
+
 ## Tech stack
 
 - React 17 (Create React App)

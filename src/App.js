@@ -16,6 +16,9 @@ const DETAILS_LIMIT = 10;
 // Wait for the map to stop moving before searching.
 const SEARCH_DELAY_MS = 800;
 const PROFILE_KEY = "colorProfile";
+// Used when the browser can't or won't share the visitor's location (New Delhi).
+const FALLBACK_COORDS = { lat: 28.6139, lng: 77.209 };
+const GEO_TIMEOUT_MS = 6000;
 
 const loadProfile = () => {
   try {
@@ -71,11 +74,32 @@ const Explorer = ({ coordinates, setCoordinates, type, setType, mapOptions }) =>
   const [rating, setRating] = useState(0);
 
   // Start from the visitor's location unless a city was already chosen.
+  // If location is blocked, denied or slow, fall back to a default city so the
+  // map and list never sit empty waiting for a permission answer.
   useEffect(() => {
     if (coordinates) return;
-    navigator.geolocation?.getCurrentPosition(({ coords: { latitude, longitude } }) => {
-      setCoordinates({ lat: latitude, lng: longitude });
-    });
+    if (!navigator.geolocation) {
+      setCoordinates(FALLBACK_COORDS);
+      return;
+    }
+    let settled = false;
+    const fallback = setTimeout(() => {
+      if (!settled) setCoordinates((c) => c || FALLBACK_COORDS);
+    }, GEO_TIMEOUT_MS);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords: { latitude, longitude } }) => {
+        settled = true;
+        clearTimeout(fallback);
+        setCoordinates({ lat: latitude, lng: longitude });
+      },
+      () => {
+        settled = true;
+        clearTimeout(fallback);
+        setCoordinates((c) => c || FALLBACK_COORDS);
+      },
+      { timeout: GEO_TIMEOUT_MS, maximumAge: 10 * 60 * 1000 }
+    );
+    return () => clearTimeout(fallback);
     // Only on first open of the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
