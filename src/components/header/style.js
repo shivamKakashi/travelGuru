@@ -1,32 +1,45 @@
-import { alpha, makeStyles } from '@material-ui/core/styles';
+import { makeStyles } from '@material-ui/core/styles';
 
 export default makeStyles((theme) => ({
-  title: {
-    display: 'none',
-    [theme.breakpoints.up('sm')]: {
-      display: 'block',
-    },
-  },
-  search: {
-    position: 'relative',
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: alpha(theme.palette.common.white, 0.15),
-    '&:hover': { backgroundColor: alpha(theme.palette.common.white, 0.25) },
-    marginRight: theme.spacing(2),
-    marginLeft: 0,
-    width: '120%',
-    [theme.breakpoints.up('sm')]: { marginLeft: theme.spacing(3), width: 'auto' },
-  },
-  searchIcon: {
-    padding: theme.spacing(0, 2), height: '100%', position: 'absolute', pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
-  },
-  inputRoot: {
-    color: 'inherit',
-  },
-  inputInput: {
-    padding: theme.spacing(1, 1, 1, 0), paddingLeft: `calc(1em + ${theme.spacing(4)}px)`, transition: theme.transitions.create('width'), width: '100%', [theme.breakpoints.up('md')]: { width: '20ch' },
+  appBar: {
+    transition: 'background-color 300ms ease, color 300ms ease',
   },
   toolbar: {
-    display: 'flex', justifyContent: 'space-between',
+    display: 'flex',
+    justifyContent: 'space-between',
+    gap: theme.spacing(2),
+    minHeight: 68,
+    [theme.breakpoints.down('xs')]: { flexWrap: 'wrap', padding: theme.spacing(1, 2) },
+  },
+  brand: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing(1.5),
+    textAlign: 'left',
+    borderRadius: theme.shape.borderRadius,
+    padding: theme.spacing(0.5, 1),
+    marginLeft: theme.spacing(-1),
+  },
+  logo: {
+    fontSize: 34,
+    color: theme.palette.secondary.main,
+  },
+  brandName: {
+    lineHeight: 1.1,
+  },
+  tagline: {
+    opacity: 0.8,
+    display: 'none',
+    [theme.breakpoints.up('sm')]: { display: 'block' },
+  },
+  actions: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing(2),
+    [theme.breakpoints.down('xs')]: { width: '100%', justifyContent: 'space-between' },
+  },
+  search: {
+    width: 260,
+    [theme.breakpoints.down('xs')]: { flex: 1, width: 'auto' },
   },
 }));

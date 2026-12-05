@@ -1,56 +1,202 @@
-import React, { useState,useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { CssBaseline, Grid } from "@material-ui/core";
+import { ThemeProvider, makeStyles } from "@material-ui/core/styles";
 
-import { getPlacesData } from "./api";
+import { getPlacesData, getPlaceDetails, DETAIL_TYPES } from "./api";
+import { PROFILES, DEFAULT_PROFILE } from "./theme";
 
 import Header from "./components/header/Header";
+import Home from "./components/home/Home";
 import Lists from "./components/lists/Lists";
 import Map from "./components/map/Map";
 
-const App = () => {
+// Each place's address/coordinates costs one extra API call (the free RapidAPI
+// plan allows 500 requests a month), so only the top places get details.
+const DETAILS_LIMIT = 10;
+// Wait for the map to stop moving before searching.
+const SEARCH_DELAY_MS = 800;
+const PROFILE_KEY = "colorProfile";
 
-  const [places,setPlaces] = useState([]);
+const loadProfile = () => {
+  try {
+    const saved = localStorage.getItem(PROFILE_KEY);
+    return PROFILES[saved] ? saved : DEFAULT_PROFILE;
+  } catch (e) {
+    return DEFAULT_PROFILE;
+  }
+};
 
-  const [coordinates, setCoordinates] = useState(null);
-  const [bounds, setBounds] = useState({})
-  
-  useEffect(()=>{
-    navigator.geolocation.getCurrentPosition(({coords: {latitude,longitude}})=>{
-      setCoordinates({lat:latitude, lng: longitude});      
-    })
-  },[])
+// Hash routes (#/ and #/explore) work on GitHub Pages without server rewrites.
+const readRoute = () => (window.location.hash.replace(/^#/, "") === "/explore" ? "explore" : "home");
 
-  useEffect(()=>{
-    if(bounds){
-    console.log("coordinates",coordinates)
-    console.log("bounds",bounds)
-    getPlacesData(bounds.ne,bounds.sw)
-      .then((data)=>{
-        console.log("data:",data)
-        setPlaces(data.filter((place)=>place.name && place.num_reviews> 0))
-      })
-    }
-    },[coordinates, bounds])
+const useHashRoute = () => {
+  const [route, setRoute] = useState(readRoute);
+  useEffect(() => {
+    const onChange = () => setRoute(readRoute());
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
+  }, []);
+  const navigate = (page) => {
+    window.location.hash = page === "explore" ? "/explore" : "/";
+    window.scrollTo(0, 0);
+  };
+  return [route, navigate];
+};
 
-  console.log('places:',places)
+const useStyles = makeStyles((theme) => ({
+  explore: {
+    display: "flex",
+    flexDirection: "column",
+    height: "100vh",
+    [theme.breakpoints.down("sm")]: { height: "auto" },
+  },
+  main: {
+    flex: 1,
+    minHeight: 0,
+    margin: 0,
+    width: "100%",
+  },
+  column: {
+    height: "100%",
+    [theme.breakpoints.down("sm")]: { height: "auto" },
+  },
+}));
+
+const Explorer = ({ coordinates, setCoordinates, type, setType, mapOptions }) => {
+  const classes = useStyles();
+  const [places, setPlaces] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
+  const [bounds, setBounds] = useState(null);
+  const [rating, setRating] = useState(0);
+
+  // Start from the visitor's location unless a city was already chosen.
+  useEffect(() => {
+    if (coordinates) return;
+    navigator.geolocation?.getCurrentPosition(({ coords: { latitude, longitude } }) => {
+      setCoordinates({ lat: latitude, lng: longitude });
+    });
+    // Only on first open of the map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!bounds) return;
+    let cancelled = false;
+    setIsLoading(true);
+
+    const timer = setTimeout(async () => {
+      const data = await getPlacesData(type, bounds.sw, bounds.ne);
+      if (cancelled) return;
+
+      const wantsDetails = DETAIL_TYPES.includes(type);
+      const list = data
+        .filter((place) => place.name && place.num_reviews > 0)
+        .map((place, i) => ({ ...place, detailsLoading: wantsDetails && i < DETAILS_LIMIT }));
+      setPlaces(list);
+      setSelectedId(null);
+      setIsLoading(false);
+
+      if (!wantsDetails) return;
+      // One at a time, so a stale search stops spending quota once cancelled.
+      for (const place of list.slice(0, DETAILS_LIMIT)) {
+        const details = await getPlaceDetails(type, place.location_id);
+        if (cancelled) return;
+        setPlaces((current) =>
+          current.map((p) =>
+            p.location_id === place.location_id ? { ...p, ...details, detailsLoading: false } : p
+          )
+        );
+      }
+    }, SEARCH_DELAY_MS);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [type, bounds]);
+
+  const filteredPlaces = places.filter((place) => rating === 0 || Number(place.rating) > rating);
+
   return (
-    <>
-      <CssBaseline />
-      <Header coordinates={coordinates} bounds={bounds} setCoordinates={setCoordinates} setPlaces={setPlaces} setBounds={setBounds}/>
-      <Grid container spacing={3} style={{ width: "100%" }}>
-        <Grid item xs={12} md={4}>
-          <Lists places={places} />
-        </Grid>
-        <Grid item xs={12} md={8}>
-          <Map 
-            setCoordinates={setCoordinates}
-            setBounds= {setBounds}
-            coordinates = {coordinates}
-            places = {places}
-          />
-        </Grid>
+    <Grid container className={classes.main}>
+      <Grid item xs={12} md={4} className={classes.column}>
+        <Lists
+          places={filteredPlaces}
+          isLoading={isLoading}
+          selectedId={selectedId}
+          type={type}
+          setType={setType}
+          rating={rating}
+          setRating={setRating}
+        />
       </Grid>
-    </>
+      <Grid item xs={12} md={8} className={classes.column}>
+        <Map
+          setCoordinates={setCoordinates}
+          setBounds={setBounds}
+          coordinates={coordinates}
+          places={filteredPlaces}
+          isLoading={isLoading}
+          selectedId={selectedId}
+          setSelectedId={setSelectedId}
+          mapOptions={mapOptions}
+        />
+      </Grid>
+    </Grid>
+  );
+};
+
+const App = () => {
+  const classes = useStyles();
+  const [profileId, setProfileId] = useState(loadProfile);
+  const [route, navigate] = useHashRoute();
+  const [coordinates, setCoordinates] = useState(null);
+  const [type, setType] = useState("restaurants");
+
+  useEffect(() => {
+    try { localStorage.setItem(PROFILE_KEY, profileId); } catch (e) { /* storage unavailable */ }
+  }, [profileId]);
+
+  // Open the map, optionally at a place and for a category.
+  const openExplore = ({ coords, type: nextType } = {}) => {
+    if (coords) setCoordinates(coords);
+    if (nextType) setType(nextType);
+    navigate("explore");
+  };
+
+  const header = (
+    <Header
+      page={route}
+      onHome={() => navigate("home")}
+      onExplore={openExplore}
+      onCitySelect={({ lat, lng }) => setCoordinates({ lat, lng })}
+      profileId={profileId}
+      setProfileId={setProfileId}
+    />
+  );
+
+  return (
+    <ThemeProvider theme={PROFILES[profileId].theme}>
+      <CssBaseline />
+      {route === "explore" ? (
+        <div className={classes.explore}>
+          {header}
+          <Explorer
+            coordinates={coordinates}
+            setCoordinates={setCoordinates}
+            type={type}
+            setType={setType}
+            mapOptions={PROFILES[profileId].mapOptions}
+          />
+        </div>
+      ) : (
+        <>
+          {header}
+          <Home onExplore={openExplore} />
+        </>
+      )}
+    </ThemeProvider>
   );
 };
 

@@ -9,56 +9,76 @@ import {
   CardActions,
   Chip,
 } from "@material-ui/core";
-import  LocationOnIcon  from "@material-ui/icons/LocationOn";
-import  PhoneIcon  from "@material-ui/icons/Phone";
+import Rating from "@material-ui/lab/Rating";
+import Skeleton from "@material-ui/lab/Skeleton";
+import LocationOnIcon from "@material-ui/icons/LocationOn";
+import EmojiEventsIcon from "@material-ui/icons/EmojiEvents";
+import OpenInNewIcon from "@material-ui/icons/OpenInNew";
 
 import useStyles from "./style";
 
-function PlaceDetails({ place }) {
+const FALLBACK_IMAGE = `${process.env.PUBLIC_URL}/placeholder.svg`;
 
+function PlaceDetails({ place, selected }) {
   const classes = useStyles();
-  // console.log("place", place.ranking)
+  const tags = place.category ? place.category.split(",").map((t) => t.trim()).filter(Boolean) : [];
+
   return (
-    <Card elevation={6}>
-      <CardMedia style={{ height: 350 }} 
-                  image ={place.photo?place.photo.images.large.url : 'https://cdn.dribbble.com/users/6268398/screenshots/14575411/restaurant-logo-mockup-1_4x.png'}
-                  title ={place.name}
-      />
-      <CardContent>
-        <Typography gutterBottom variant="h5">{place.name}</Typography>
-        <Box display='flex' justifyContent='space-between'>
-          <Typography variant='subtitle1' >Price</Typography>
-          <Typography gutterBottom variant='subtitle1'>{place.price_level}</Typography>
+    <Card elevation={selected ? 8 : 2} className={`${classes.card} ${selected ? classes.selected : ""}`}>
+      <Box position="relative">
+        <CardMedia className={classes.media} image={place.photo || FALLBACK_IMAGE} title={place.name} />
+        {place.status && <Chip size="small" label={place.status} className={classes.status} />}
+        {place.price_level && <Chip size="small" label={place.price_level} className={classes.price} />}
+      </Box>
+
+      <CardContent className={classes.content}>
+        <Typography variant="h6" className={classes.name}>{place.name}</Typography>
+
+        <Box className={classes.ratingRow}>
+          <Rating size="small" value={Number(place.rating)} precision={0.5} readOnly classes={{ iconFilled: classes.rating }} />
+          <Typography variant="body2" color="textSecondary">
+            {Number(place.rating).toFixed(1)} · {place.num_reviews.toLocaleString()} review{place.num_reviews === 1 ? "" : "s"}
+          </Typography>
         </Box>
-        <Box display='flex' justifyContent='space-between'>
-          <Typography variant='subtitle1' >Ranking</Typography>
-          <Typography gutterBottom variant='subtitle1'>{place.ranking}</Typography>
-        </Box>
-        {place?.awards?.map((award)=>(
-          <Box key={award.display_name} my={1} display='flex' justifyContent='space-between' alignItems='centre'>
-            <img src={award.images.small} alt={award.display_name}/>
-            <Typography variant="subtitle2" color="textSecondary">{award.display_name}</Typography>
-          </Box>
-        ))}
-        {place?.cuisine?.map(({ name })=>(
-            <Chip key={name} size='small' label={name} className={classes.chip}/>
-        ))}
-        {place?.address &&(
-          <Typography key={place.location_id} gutterBottom variant="subtitle2" color='textSecondary' className={classes.subtitle}>
-            <LocationOnIcon/>{place.address}
-          </Typography> 
+
+        {place.ranking && (
+          <Typography variant="body2" className={classes.iconLine}>
+            <EmojiEventsIcon fontSize="small" className={classes.lineIcon} /> {place.ranking}
+          </Typography>
         )}
-        {place?.phone &&(
-          <Typography key={place.phone} gutterBottom variant="subtitle2" color='textSecondary' className={classes.spacing}>
-            <PhoneIcon/>{place.phone}
-          </Typography> 
+
+        {place.detailsLoading ? (
+          <Box className={classes.iconLine}>
+            <LocationOnIcon fontSize="small" className={classes.lineIcon} />
+            <Skeleton variant="text" width="80%" animation="wave" />
+          </Box>
+        ) : (
+          place.address && (
+            <Typography variant="body2" color="textSecondary" className={classes.iconLine}>
+              <LocationOnIcon fontSize="small" className={classes.lineIcon} /> {place.address}
+            </Typography>
+          )
+        )}
+
+        {tags.length > 0 && (
+          <Box className={classes.tags}>
+            {tags.map((tag) => <Chip key={tag} size="small" variant="outlined" label={tag} />)}
+          </Box>
         )}
       </CardContent>
-      <CardActions>
-        <Button size="small" color="primary" onClick={()=>window.open(place.web_url, '_blank')}>Trip Advisor</Button>
-        <Button size="small" color="primary" onClick={()=>window.open(place.website, '_blank')}>Website</Button>
-      </CardActions>
 
+      <CardActions className={classes.actions}>
+        <Button
+          size="small"
+          variant="contained"
+          color="secondary"
+          disableElevation
+          endIcon={<OpenInNewIcon fontSize="small" />}
+          onClick={() => window.open(place.web_url, "_blank", "noopener")}
+        >
+          View on TripAdvisor
+        </Button>
+      </CardActions>
     </Card>
   );
 }
