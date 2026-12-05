@@ -1,0 +1,10 @@
+name = "travelguru-proxy"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Sites allowed to call this proxy (comma-separated, exact origins).
+ALLOWED_ORIGINS = "https://shivamkakashi.github.io,http://localhost:3000"
+
+# RAPIDAPI_KEY is a secret, not a var: set it with `npx wrangler secret put RAPIDAPI_KEY`.
+# For local `npx wrangler dev`, put RAPIDAPI_KEY=... in proxy/.dev.vars (git-ignored).
