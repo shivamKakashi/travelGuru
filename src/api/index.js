@@ -57,11 +57,10 @@ const toPlace = (card) => {
   };
 };
 
-const HEADERS = {
-  "content-type": "application/json",
-  "x-rapidapi-host": "travel-advisor.p.rapidapi.com",
-  "x-rapidapi-key": process.env.REACT_APP_RAPIDAPI_KEY,
-};
+// Requests go through our Cloudflare Worker (proxy/), which adds the RapidAPI
+// key server-side, so no secret is ever shipped in this public bundle.
+const API_BASE = (process.env.REACT_APP_API_BASE || "").replace(/\/+$/, "");
+const HEADERS = { "content-type": "application/json" };
 const QUERY = { currency: "USD", currencyCode: "USD", units: "km", lang: "en_US" };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -105,7 +104,7 @@ export const getPlaceDetails = async (type, id) => {
   if (cache[id]) return cache[id];
   try {
     const { data } = await post(
-      `https://travel-advisor.p.rapidapi.com/${type}/v2/get-details`,
+      `${API_BASE}/${type}/v2/get-details`,
       detailBody(type, id),
       { ...QUERY, contentId: id }
     );
@@ -133,7 +132,7 @@ export const getPlacesData = async (type, sw, ne) => {
   if (!sw || !ne) return [];
   try {
     const { data } = await post(
-      `https://travel-advisor.p.rapidapi.com/${type}/v2/list`,
+      `${API_BASE}/${type}/v2/list`,
       buildBody(type, sw, ne),
       QUERY
     );
